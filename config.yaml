@@ -1,0 +1,37 @@
+# manbo-quant 全局配置
+
+database:
+  path: ~/.manbo-quant/manbo.db
+
+cache:
+  dir: ~/.manbo-quant/cache
+  ttl_hours: 4          # 缓存过期时间
+
+data_sources:
+  # A股: 腾讯财经(主) + 新浪(备)
+  a_share_primary: tencent
+  a_share_fallback: sina
+  # 港股/美股: yfinance
+  global_source: yfinance
+  # SEC filings (可选)
+  edgar_user_agent: "manbo-quant/0.1 (contact@manbo-quant.dev)"
+
+rate_limits:
+  edgar_requests_per_min: 10
+  fmp_requests_per_day: 250
+  akshare_delay_seconds: 0.5
+
+scoring:
+  weights:
+    technical: 0.30
+    fundamental: 0.30
+    supply_chain: 0.20
+    macro: 0.20
+
+notification:
+  feishu: true
+
+# 继承自 stock-monitor 的知行指标参数
+zhixing:
+  daily: [14, 28, 57, 114]
+  weekly: [3, 6, 12, 23]
