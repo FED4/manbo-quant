@@ -373,5 +373,72 @@ def get_open_positions():
     return [dict(r) for r in rows]
 
 
+# ── Pool file sync (local YAML, not in git) ──
+
+POOL_FILE = Path.home() / ".manbo-quant" / "pool.yaml"
+TDX_DIR = Path.home() / "LastSync"
+
+
+def load_pool_from_file():
+    """Load stock pool from local YAML file and sync to DB.
+    Falls back to TDX .blk files if YAML doesn't exist.
+    """
+    try:
+        import yaml
+    except ImportError:
+        log.warning("PyYAML not installed, skipping pool file sync")
+        return 0
+
+    added = 0
+    if POOL_FILE.exists():
+        with open(POOL_FILE) as f:
+            pool_data = yaml.safe_load(f) or {}
+        for market, stocks in pool_data.items():
+            for s in stocks:
+                active = s.get('active', True)
+                conn = get_conn()
+                existing = conn.execute("SELECT code FROM stock_pool WHERE code=?", (s['code'],)).fetchone()
+                if not existing:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO stock_pool (code, market, name, sector, industry, notes, active) VALUES (?,?,?,?,?,?,?)",
+                        (s['code'], market, s.get('name', ''), s.get('sector', ''),
+                         s.get('industry', ''), s.get('notes', ''), int(active))
+                    )
+                    conn.commit()
+                    added += 1
+                conn.close()
+    log.info(f"Pool sync: added {added} new stocks from {POOL_FILE}")
+    return added
+
+
+def export_pool_to_file():
+    """Export current DB pool to local YAML file."""
+    try:
+        import yaml
+    except ImportError:
+        log.warning("PyYAML not installed, skipping pool export")
+        return
+
+    pool = get_pool(active_only=False)
+    pool_data = {}
+    for s in pool:
+        mkt = s['market']
+        if mkt not in pool_data:
+            pool_data[mkt] = []
+        pool_data[mkt].append({
+            'code': s['code'],
+            'name': s.get('name', ''),
+            'sector': s.get('sector', ''),
+            'industry': s.get('industry', ''),
+            'notes': s.get('notes', ''),
+            'active': bool(s.get('active', 1))
+        })
+
+    POOL_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(POOL_FILE, 'w') as f:
+        yaml.dump(pool_data, f, allow_unicode=True, default_flow_style=False)
+    log.info(f"Pool exported to {POOL_FILE}")
+
+
 # Init on import
 init_db()

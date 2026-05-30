@@ -5,3 +5,9 @@ dist/
 build/
 *.db
 .cache/
+
+# Local data (not tracked in git)
+pool.yaml
+*.blk
+.env
+.config/
